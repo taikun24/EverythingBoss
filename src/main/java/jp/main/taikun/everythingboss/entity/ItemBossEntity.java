@@ -231,6 +231,8 @@ public class ItemBossEntity extends Monster {
             case UNCOMMON -> 1.3;
             case RARE -> 1.6;
             case EPIC -> 2.0;
+            // 他の Mod が足したレア度 (Fantasy Ending など)。default が無いと MatchException で落ちる
+            default -> 2.0;
         };
         int enchantLevels = EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet().stream().mapToInt(Object2IntMap.Entry::getIntValue).sum();
         health *= 1.0 + 0.1 * Math.min(enchantLevels, 50);
@@ -344,6 +346,7 @@ public class ItemBossEntity extends Monster {
             case UNCOMMON -> BossEvent.BossBarColor.YELLOW;
             case RARE -> BossEvent.BossBarColor.BLUE;
             case EPIC -> BossEvent.BossBarColor.PURPLE;
+            default -> BossEvent.BossBarColor.RED;
         });
     }
 

@@ -1,5 +1,6 @@
 package jp.main.taikun.everythingboss.altar;
 
+import com.mojang.logging.LogUtils;
 import jp.main.taikun.everythingboss.ModBlocks;
 import jp.main.taikun.everythingboss.ModEntities;
 import jp.main.taikun.everythingboss.entity.ItemBossEntity;
@@ -23,11 +24,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.util.UUID;
 
 /** 捧げ物と儀式の進行を持つ。描画のために中身はクライアントへ同期する */
 public class AltarBlockEntity extends BlockEntity {
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int RITUAL_TICKS = 80;
 
     private ItemStack offering = ItemStack.EMPTY;
@@ -88,6 +91,20 @@ public class AltarBlockEntity extends BlockEntity {
     }
 
     private void summon(ServerLevel level, BlockPos pos) {
+        try {
+            spawnBoss(level, pos);
+        } catch (RuntimeException | LinkageError e) {
+            // 儀式の状態が残ると毎 tick 召喚をやり直して落ち続け、ワールドを開けなくなる。捧げ物は返して儀式を止める
+            LOGGER.error("Failed to summon a boss from {} at {}", this.offering, pos, e);
+            Block.popResource(level, pos.above(), this.offering);
+        }
+        this.offering = ItemStack.EMPTY;
+        this.ritual = 0;
+        this.summoner = null;
+        sync();
+    }
+
+    private void spawnBoss(ServerLevel level, BlockPos pos) {
         ItemBossEntity boss = ModEntities.ITEM_BOSS.get().create(level);
         if (boss != null) {
             boss.moveTo(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5, level.random.nextFloat() * 360.0F, 0.0F);
@@ -105,10 +122,6 @@ public class AltarBlockEntity extends BlockEntity {
                 level.addFreshEntity(bolt);
             }
         }
-        this.offering = ItemStack.EMPTY;
-        this.ritual = 0;
-        this.summoner = null;
-        sync();
     }
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, AltarBlockEntity altar) {
